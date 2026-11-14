@@ -60,6 +60,36 @@ def _csrf_from_session(client: TestClient) -> str:
     return session.json()["csrf_token"]
 
 
+def test_ingest_commits_before_session_dependency_teardown(tmp_path):
+    settings = settings_for_tests(database_url=f"sqlite:///{tmp_path / 'ingest.db'}")
+    app = create_app(settings)
+    route = next(
+        route for route in app.routes
+        if getattr(route, "path", None) == "/internal/new-api/audit/request"
+    )
+    dependency = next(dep.call for dep in route.dependant.dependencies if dep.name == "session")
+
+    def session_without_commit():
+        with app.state.session_factory() as session:
+            yield session
+
+    app.dependency_overrides[dependency] = session_without_commit
+    with TestClient(app) as client:
+        for kind, fields, collected in (
+            ("request", {"prompt_text": "Implement a health endpoint"}, "prompt_collected"),
+            ("usage", {"prompt_tokens": 12, "completion_tokens": 3}, "usage_collected"),
+        ):
+            request_id = f"commit-{kind}"
+            response = _post_signed(
+                client, f"/internal/new-api/audit/{kind}", {"request_id": request_id, **fields}
+            )
+            assert response.status_code == 200
+            with app.state.session_factory() as session:
+                row = session.scalar(select(AuditRequest).where(AuditRequest.request_id == request_id))
+                assert row is not None
+                assert getattr(row, collected) is True
+
+
 def test_request_and_usage_events_merge_and_encrypt_prompt():
     for client, app, settings in _client():
         usage = {

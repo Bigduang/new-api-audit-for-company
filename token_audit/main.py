@@ -79,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session.commit()
             raise HTTPException(status_code=422, detail="invalid request audit payload") from exc
         upsert_request_event(session, event, settings.prompt_encryption_key)
+        # Release the SQLite writer lock before yielding back to the event loop.
+        session.commit()
         return {"ok": True, "request_id": event.request_id}
 
     @app.post("/internal/new-api/audit/usage")
@@ -96,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session.commit()
             raise HTTPException(status_code=422, detail="invalid usage audit payload") from exc
         upsert_usage_event(session, event)
+        session.commit()
         return {"ok": True, "request_id": event.request_id}
 
     @app.post("/jobs/classify")
