@@ -19,6 +19,7 @@ from .jobs import classify_requests, cleanup_old_audit_data
 from .repository import update_review, upsert_request_event, upsert_usage_event, write_deadletter
 from .reports import (
     daily_html_report,
+    daily_report_snapshot_html,
     save_daily_report_snapshot,
     suspicious_report,
     token_usage_report,
@@ -160,7 +161,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             start = date
             end = date
         start_dt, end_dt = parse_range(start, end, settings.timezone)
-        return daily_html_report(session, start_dt, end_dt, settings.timezone)
+        return daily_report_snapshot_html(session, start_dt, end_dt) or daily_html_report(
+            session, start_dt, end_dt, settings.timezone
+        )
 
     @app.post("/reports/push-wecom")
     def push_report_to_wecom(

@@ -14,6 +14,7 @@ from token_audit.models import AuditClassification, AuditDailyReport, AuditDeadl
 from token_audit.repository import upsert_usage_event
 from token_audit.schemas import UsageAuditEvent
 from token_audit.audit_users import identity_key_for, sync_audit_users_from_requests, update_audit_user
+from token_audit.timeutil import parse_range
 
 
 def _client():
@@ -332,6 +333,32 @@ def test_admin_sync_defaults_user_disabled_then_enabling_changes_report_name():
         history = client.get(f"/admin/api/users/{identity_key}/requests")
         assert history.status_code == 200
         assert history.json()["requests"][0]["preview"] == "请帮我实现一个管理端用户列表"
+
+
+def test_public_daily_report_serves_only_matching_snapshot():
+    for client, app, settings in _client():
+        day = "2026-11-21"
+        start, end = parse_range(day, day, settings.timezone)
+        snapshot = "<html>Saved daily report</html>"
+        with app.state.session_factory() as session:
+            session.add(AuditDailyReport(report_date=day, period_start=start, period_end=end, html_snapshot=snapshot))
+            session.commit()
+
+        url = f"/reports/daily?date={day}"
+        assert client.get(url).status_code == 403
+        assert client.get(f"{url}&token=test-report-token").text == snapshot
+
+        partial = client.get(
+            "/reports/daily",
+            params={"start": f"{day}T12:00:00", "end": day, "token": "test-report-token"},
+        )
+        assert partial.status_code == 200
+        assert "Token 审计日报" in partial.text
+
+        assert _login_admin(client).status_code == 200
+        live = client.get(f"/admin/reports/daily/view?date={day}")
+        assert live.status_code == 200
+        assert "Token 审计日报" in live.text
 
 
 def test_push_wecom_saves_daily_report_snapshot(monkeypatch):

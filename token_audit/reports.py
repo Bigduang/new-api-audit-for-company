@@ -425,6 +425,15 @@ def wecom_daily_summary_from_context(context: dict, detail_url: str) -> tuple[st
     return title, "\n".join(lines)
 
 
+def daily_report_snapshot_html(session: Session, start: datetime, end: datetime) -> str | None:
+    return session.scalar(
+        select(AuditDailyReport.html_snapshot).where(
+            AuditDailyReport.period_start == start,
+            AuditDailyReport.period_end == end,
+        )
+    )
+
+
 def daily_html_report(session: Session, start: datetime, end: datetime, tz_name: str) -> str:
     context = build_report_context(session, start, end, tz_name)
     return daily_html_report_from_context(context)
