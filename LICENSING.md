@@ -1,11 +1,12 @@
 # Token Audit licensing
 
 Bigduang's original Token Audit service and admin UI are available under
-[MIT + No Capture 1.1](LICENSE) (`LicenseRef-MITNC-1.1`) from this revision
-onward. This is a source-available license. Commercial use is permitted for
-non-excluded parties subject to the license terms.
+[MIT + NO CLAUDE 1.0](LICENSE) (`LicenseRef-MITNC-1.0`) from this revision
+onward. Section 2 excludes Anthropic and the related parties defined there.
+Independent users may choose their own tools for their own non-Anthropic
+purposes, subject to Section 2(c).
 
-Copies previously distributed under the MIT License retain that license.
+Previously distributed copies retain their original license (MIT or MITNC-1.1).
 Third-party dependencies and contributions not owned by Bigduang retain
 their respective licenses. The New-API fork and its integration patches in
 `patches/` are outside this grant; see the
